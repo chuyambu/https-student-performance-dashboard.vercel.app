@@ -1,0 +1,17 @@
+[
+  {"id":"S001","name":"Aanya Sharma","grade":10,"scores":{"Math":88,"Science":92,"English":85,"History":90},"avg":88.8,"status":"Good"},
+  {"id":"S002","name":"Rahul Mehta","grade":10,"scores":{"Math":72,"Science":68,"English":75,"History":70},"avg":71.2,"status":"Average"},
+  {"id":"S003","name":"Priya Nair","grade":11,"scores":{"Math":95,"Science":97,"English":93,"History":96},"avg":95.2,"status":"Excellent"},
+  {"id":"S004","name":"Arjun Singh","grade":11,"scores":{"Math":60,"Science":55,"English":65,"History":58},"avg":59.5,"status":"At Risk"},
+  {"id":"S005","name":"Sneha Iyer","grade":10,"scores":{"Math":83,"Science":79,"English":88,"History":82},"avg":83.0,"status":"Good"},
+  {"id":"S006","name":"Karthik Raj","grade":12,"scores":{"Math":91,"Science":89,"English":94,"History":90},"avg":91.0,"status":"Excellent"},
+  {"id":"S007","name":"Divya Patel","grade":12,"scores":{"Math":45,"Science":50,"English":48,"History":52},"avg":48.8,"status":"At Risk"},
+  {"id":"S008","name":"Vikram Bose","grade":11,"scores":{"Math":78,"Science":82,"English":76,"History":80},"avg":79.0,"status":"Good"},
+  {"id":"S009","name":"Meera Krishnan","grade":10,"scores":{"Math":67,"Science":71,"English":69,"History":73},"avg":70.0,"status":"Average"},
+  {"id":"S010","name":"Rohit Gupta","grade":12,"scores":{"Math":88,"Science":85,"English":90,"History":87},"avg":87.5,"status":"Good"},
+  {"id":"S011","name":"Anita Das","grade":11,"scores":{"Math":55,"Science":60,"English":52,"History":58},"avg":56.2,"status":"At Risk"},
+  {"id":"S012","name":"Sanjay Kumar","grade":10,"scores":{"Math":92,"Science":94,"English":91,"History":95},"avg":93.0,"status":"Excellent"},
+  {"id":"S013","name":"Kavya Reddy","grade":12,"scores":{"Math":76,"Science":80,"English":74,"History":78},"avg":77.0,"status":"Good"},
+  {"id":"S014","name":"Amit Sharma","grade":11,"scores":{"Math":63,"Science":58,"English":70,"History":65},"avg":64.0,"status":"Average"},
+  {"id":"S015","name":"Ritu Verma","grade":10,"scores":{"Math":98,"Science":96,"English":99,"History":97},"avg":97.5,"status":"Excellent"}
+]

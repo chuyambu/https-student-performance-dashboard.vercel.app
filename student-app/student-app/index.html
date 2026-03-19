@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Scholar Dash — Student Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,300;9..144,700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F4F1EC;--surface:#fff;--dark:#1C1917;--accent:#6C63FF;
+  --green:#10B981;--amber:#F59E0B;--red:#EF4444;--pink:#EC4899;
+  --muted:#78716C;--border:#E7E3DC;--r:14px;
+}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--dark);min-height:100vh}
+
+/* ── LAYOUT ── */
+.app{display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
+@media(max-width:768px){.app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}}
+
+/* ── SIDEBAR ── */
+.sidebar{grid-row:1/3;background:var(--dark);padding:0;display:flex;flex-direction:column}
+@media(max-width:768px){.sidebar{grid-row:auto;flex-direction:row;align-items:center;padding:0 16px}}
+.logo{font-family:'Fraunces',serif;font-size:24px;font-weight:700;color:#fff;padding:28px 24px 24px;letter-spacing:-0.5px}
+.logo span{color:var(--accent)}
+@media(max-width:768px){.logo{padding:16px 0;font-size:20px;flex:1}}
+.nav{display:flex;flex-direction:column;gap:2px;padding:0 12px}
+@media(max-width:768px){.nav{flex-direction:row;padding:0;gap:0}}
+.nav-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:500;color:#888;transition:.15s;border:none;background:transparent;font-family:inherit;text-decoration:none;white-space:nowrap}
+.nav-item:hover{background:#ffffff12;color:#fff}
+.nav-item.active{background:var(--accent);color:#fff}
+@media(max-width:768px){.nav-item span{display:none}.nav-item{padding:10px 14px;border-radius:8px}}
+.sidebar-footer{margin-top:auto;padding:20px 24px;border-top:1px solid #ffffff14;font-size:12px;color:#555}
+@media(max-width:768px){.sidebar-footer{display:none}}
+
+/* ── HEADER ── */
+.topbar{padding:20px 32px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:768px){.topbar{padding:16px}}
+.topbar-title{font-family:'Fraunces',serif;font-size:22px;font-weight:700}
+.topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.search{border:1.5px solid var(--border);border-radius:30px;padding:8px 16px;font-size:13px;font-family:inherit;background:transparent;color:var(--dark);outline:none;width:200px;transition:.15s}
+.search:focus{border-color:var(--accent)}
+.upload-btn{display:flex;align-items:center;gap:7px;border:1.5px solid var(--border);border-radius:30px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;background:transparent;font-family:inherit;color:var(--muted);transition:.15s}
+.upload-btn:hover{border-color:var(--accent);color:var(--accent)}
+#fileInput{display:none}
+
+/* ── MAIN ── */
+.main{padding:28px 32px;overflow-y:auto;display:flex;flex-direction:column;gap:24px}
+@media(max-width:768px){.main{padding:16px;gap:16px}}
+
+/* ── STAT CARDS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:900px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.stats-grid{grid-template-columns:1fr 1fr}}
+.stat{background:var(--surface);border-radius:var(--r);padding:20px;border:1px solid var(--border);position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--r) var(--r) 0 0}
+.stat.c1::before{background:var(--accent)}.stat.c2::before{background:var(--green)}.stat.c3::before{background:var(--amber)}.stat.c4::before{background:var(--red)}
+.stat-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.stat-val{font-family:'Fraunces',serif;font-size:34px;font-weight:700;line-height:1}
+.stat-sub{font-size:12px;color:var(--muted);margin-top:5px}
+
+/* ── SECTION ── */
+.section-row{display:grid;grid-template-columns:1fr 320px;gap:18px}
+@media(max-width:1000px){.section-row{grid-template-columns:1fr}}
+.card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);padding:22px;overflow:hidden}
+.card-title{font-family:'Fraunces',serif;font-size:17px;font-weight:700;margin-bottom:16px}
+
+/* ── TABLE ── */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.flt{border:1.5px solid var(--border);background:transparent;border-radius:30px;padding:5px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--muted);transition:.15s}
+.flt:hover,.flt.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+.flt.on.exc{background:var(--green);border-color:var(--green)}
+.flt.on.good{background:var(--accent);border-color:var(--accent)}
+.flt.on.avg{background:var(--amber);border-color:var(--amber)}
+.flt.on.risk{background:var(--red);border-color:var(--red)}
+.grade-sel{border:1.5px solid var(--border);border-radius:30px;padding:5px 14px;font-size:12px;font-family:inherit;background:transparent;color:var(--dark);cursor:pointer;outline:none}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg)}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.b-exc{background:#D1FAE5;color:#065F46}.b-good{background:#EDE9FE;color:#4C1D95}.b-avg{background:#FEF3C7;color:#92400E}.b-risk{background:#FEE2E2;color:#991B1B}
+.sbar{height:5px;background:#eee;border-radius:3px;width:70px;display:inline-block;vertical-align:middle;margin-left:6px;overflow:hidden}
+.sfill{height:100%;border-radius:3px}
+
+/* ── SIDE PANEL ── */
+.dist-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.dist-item:last-child{border-bottom:none}
+.dist-lbl{font-size:13px;font-weight:600;width:80px;flex-shrink:0}
+.dist-bg{flex:1;height:8px;background:#eee;border-radius:4px;overflow:hidden}
+.dist-fill{height:8px;border-radius:4px;transition:width .5s ease}
+.dist-n{font-size:12px;color:var(--muted);width:24px;text-align:right;flex-shrink:0}
+.chart-h{position:relative;height:180px}
+
+/* ── TOP STUDENTS ── */
+.top-list{display:flex;flex-direction:column;gap:10px}
+.top-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg);border-radius:10px}
+.top-rank{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0}
+.top-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;color:#fff}
+.top-info{flex:1}
+.top-name{font-size:13px;font-weight:700;color:var(--dark)}
+.top-grade{font-size:11px;color:var(--muted)}
+.top-score{font-size:15px;font-weight:800}
+
+/* ── DETAIL MODAL ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:20px;padding:28px;width:100%;max-width:480px;position:relative}
+.modal-close{position:absolute;top:16px;right:16px;background:var(--bg);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.modal-av{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;margin-bottom:12px}
+.modal-subj-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.modal-subj{background:var(--bg);border-radius:10px;padding:12px}
+.msub-name{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.msub-score{font-size:22px;font-weight:800;color:var(--dark)}
+.msub-bar{height:4px;border-radius:2px;margin-top:6px}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty svg{margin:0 auto 16px;display:block;opacity:.3}
+.empty-title{font-family:'Fraunces',serif;font-size:20px;color:var(--dark);margin-bottom:8px}
+
+/* ── MOBILE APP FRAME ── */
+.mobile-preview{display:none}
+@media(max-width:480px){
+  .stats-grid .stat-val{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">scholar<span>.</span>dash</div>
+    <nav class="nav">
+      <a class="nav-item active" href="#" onclick="showView('dashboard',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a class="nav-item" href="#" onclick="showView('students',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        <span>Students</span>
+      </a>
+      <a class="nav-item" href="#" onclick="showView('analytics',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Analytics</span>
+      </a>
+      <a class="nav-item" href="#" onclick="showView('toppers',this)">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <span>Top Performers</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">Scholar Dash v1.0<br/>Student Performance System</div>
+  </aside>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-title" id="pageTitle">Dashboard Overview</div>
+    <div class="topbar-right">
+      <input class="search" type="text" id="searchBox" placeholder="Search student..." oninput="renderStudents()"/>
+      <label class="upload-btn" for="fileInput">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload Excel
+      </label>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv"/>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="main" id="mainArea">
+
+    <!-- DASHBOARD VIEW -->
+    <div id="view-dashboard">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="section-row" style="margin-top:0">
+        <div class="card">
+          <div class="card-title">All Students</div>
+          <div class="filters">
+            <select class="grade-sel" id="gradeFilter" onchange="renderStudents()"><option value="">All Grades</option></select>
+            <button class="flt on" data-f="all" onclick="setFilter(this,'all')">All</button>
+            <button class="flt" data-f="Excellent" onclick="setFilter(this,'Excellent')">Excellent</button>
+            <button class="flt" data-f="Good" onclick="setFilter(this,'Good')">Good</button>
+            <button class="flt" data-f="Average" onclick="setFilter(this,'Average')">Average</button>
+            <button class="flt" data-f="At Risk" onclick="setFilter(this,'At Risk')">At Risk</button>
+          </div>
+          <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Grade</th><th>Math</th><th>Science</th><th>English</th><th>History</th><th>Average</th><th>Status</th></tr></thead><tbody id="studentTbody"></tbody></table></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="card">
+            <div class="card-title">Performance Split</div>
+            <div id="distPanel"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Subject Averages</div>
+            <div class="chart-h"><canvas id="subjChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENTS VIEW -->
+    <div id="view-students" style="display:none">
+      <div class="card">
+        <div class="card-title">Student Directory</div>
+        <div class="filters">
+          <select class="grade-sel" id="gradeFilter2" onchange="renderStudents2()"><option value="">All Grades</option></select>
+          <button class="flt on" data-f2="all" onclick="setFilter2(this,'all')">All</button>
+          <button class="flt" data-f2="Excellent" onclick="setFilter2(this,'Excellent')">Excellent</button>
+          <button class="flt" data-f2="Good" onclick="setFilter2(this,'Good')">Good</button>
+          <button class="flt" data-f2="Average" onclick="setFilter2(this,'Average')">Average</button>
+          <button class="flt" data-f2="At Risk" onclick="setFilter2(this,'At Risk')">At Risk</button>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Grade</th><th>Math</th><th>Science</th><th>English</th><th>History</th><th>Average</th><th>Status</th><th></th></tr></thead><tbody id="studentTbody2"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS VIEW -->
+    <div id="view-analytics" style="display:none">
+      <div class="stats-grid" id="statsGrid2"></div>
+      <div class="section-row" style="margin-top:0">
+        <div class="card">
+          <div class="card-title">Score Distribution by Subject</div>
+          <div style="height:280px"><canvas id="subjRadar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Grade-wise Average</div>
+          <div style="height:280px"><canvas id="gradeChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP PERFORMERS VIEW -->
+    <div id="view-toppers" style="display:none">
+      <div class="card" style="max-width:600px">
+        <div class="card-title">Top 10 Performers</div>
+        <div class="top-list" id="topList"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- STUDENT DETAIL MODAL -->
+<div class="modal-bg" id="modalBg" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('modalBg').classList.remove('open')">✕</button>
+    <div class="modal-av" id="mAv"></div>
+    <div style="font-size:20px;font-weight:800;color:var(--dark)" id="mName"></div>
+    <div style="font-size:13px;color:var(--muted);margin-top:4px" id="mMeta"></div>
+    <div style="display:flex;gap:16px;margin-top:14px;padding:14px;background:var(--bg);border-radius:12px">
+      <div style="text-align:center;flex:1"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Average</div><div style="font-size:24px;font-weight:800" id="mAvg"></div></div>
+      <div style="text-align:center;flex:1"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Status</div><div id="mStatus" style="margin-top:4px"></div></div>
+      <div style="text-align:center;flex:1"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Rank</div><div style="font-size:24px;font-weight:800;color:var(--accent)" id="mRank"></div></div>
+    </div>
+    <div class="modal-subj-grid" id="mSubjects"></div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#6C63FF','#10B981','#F59E0B','#EC4899','#3B82F6','#EF4444'];
+const SC = {Excellent:'#10B981',Good:'#6C63FF',Average:'#F59E0B','At Risk':'#EF4444'};
+const BC = {Excellent:'b-exc',Good:'b-good',Average:'b-avg','At Risk':'b-risk'};
+let students=[], currentFilter='all', currentFilter2='all', subjChartInst=null, radarInst=null, gradeInst=null;
+
+async function init(){
+  try{
+    const r=await fetch('data.json');
+    students=await r.json();
+  }catch(e){students=[]}
+  populateGrades();
+  renderAll();
+}
+
+function populateGrades(){
+  const grades=[...new Set(students.map(s=>s.grade))].sort((a,b)=>a-b);
+  ['gradeFilter','gradeFilter2'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.innerHTML='<option value="">All Grades</option>';
+    grades.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent='Grade '+g;el.appendChild(o);});
+  });
+}
+
+function getFiltered(filter,gradeId){
+  const q=document.getElementById('searchBox')?.value.toLowerCase()||'';
+  const g=document.getElementById(gradeId)?.value||'';
+  return students.filter(s=>{
+    const ms=!q||s.name.toLowerCase().includes(q);
+    const mg=!g||String(s.grade)===String(g);
+    const mf=filter==='all'||s.status===filter;
+    return ms&&mg&&mf;
+  });
+}
+
+function renderAll(){
+  renderStats();
+  renderStudents();
+  renderDist();
+  renderSubjChart();
+  renderToppers();
+  renderAnalytics();
+}
+
+function renderStats(){
+  const src=students;
+  const avg=src.length?src.reduce((a,s)=>a+s.avg,0)/src.length:0;
+  const grades=[...new Set(src.map(s=>s.grade))];
+  const html=`
+    <div class="stat c1"><div class="stat-lbl">Total Students</div><div class="stat-val">${src.length}</div><div class="stat-sub">${grades.length} grade${grades.length!==1?'s':''}</div></div>
+    <div class="stat c2"><div class="stat-lbl">Class Average</div><div class="stat-val">${avg.toFixed(1)}</div><div class="stat-sub">overall score</div></div>
+    <div class="stat c3"><div class="stat-lbl">Top Performers</div><div class="stat-val">${src.filter(s=>s.status==='Excellent').length}</div><div class="stat-sub">scoring 90+</div></div>
+    <div class="stat c4"><div class="stat-lbl">Need Support</div><div class="stat-val">${src.filter(s=>s.status==='At Risk').length}</div><div class="stat-sub">scoring below 60</div></div>`;
+  ['statsGrid','statsGrid2'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});
+}
+
+function renderStudents(){
+  const list=getFiltered(currentFilter,'gradeFilter');
+  const bw={Excellent:SC.Excellent,Good:SC.Good,Average:SC.Average,'At Risk':SC['At Risk']};
+  document.getElementById('studentTbody').innerHTML=list.map(s=>`
+    <tr style="cursor:pointer" onclick="openModal('${s.id}')">
+      <td style="font-weight:700">${s.name}</td>
+      <td style="color:var(--muted)">Grade ${s.grade}</td>
+      <td>${s.scores.Math}</td><td>${s.scores.Science}</td><td>${s.scores.English}</td><td>${s.scores.History}</td>
+      <td><b>${s.avg.toFixed(1)}</b><span class="sbar"><span class="sfill" style="width:${s.avg}%;background:${bw[s.status]}"></span></span></td>
+      <td><span class="badge ${BC[s.status]}">${s.status}</span></td>
+    </tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">No students found</td></tr>';
+}
+
+function renderStudents2(){
+  const list=getFiltered(currentFilter2,'gradeFilter2');
+  const bw={Excellent:SC.Excellent,Good:SC.Good,Average:SC.Average,'At Risk':SC['At Risk']};
+  const ranked=[...students].sort((a,b)=>b.avg-a.avg);
+  document.getElementById('studentTbody2').innerHTML=list.map(s=>{
+    const rank=ranked.findIndex(r=>r.id===s.id)+1;
+    return`<tr style="cursor:pointer" onclick="openModal('${s.id}')">
+      <td style="color:var(--muted);font-size:12px">${s.id}</td>
+      <td style="font-weight:700">${s.name}</td>
+      <td style="color:var(--muted)">Grade ${s.grade}</td>
+      <td>${s.scores.Math}</td><td>${s.scores.Science}</td><td>${s.scores.English}</td><td>${s.scores.History}</td>
+      <td><b>${s.avg.toFixed(1)}</b></td>
+      <td><span class="badge ${BC[s.status]}">${s.status}</span></td>
+      <td style="color:var(--accent);font-weight:800">#${rank}</td>
+    </tr>`;}).join('')||'<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--muted)">No students found</td></tr>';
+}
+
+function renderDist(){
+  const counts={Excellent:0,Good:0,Average:0,'At Risk':0};
+  students.forEach(s=>counts[s.status]++);
+  const total=students.length||1;
+  document.getElementById('distPanel').innerHTML=Object.entries(counts).map(([l,n])=>`
+    <div class="dist-item">
+      <div class="dist-lbl" style="color:${SC[l]}">${l}</div>
+      <div class="dist-bg"><div class="dist-fill" style="width:${(n/total*100).toFixed(0)}%;background:${SC[l]}"></div></div>
+      <div class="dist-n">${n}</div>
+    </div>`).join('');
+}
+
+function renderSubjChart(){
+  if(subjChartInst)subjChartInst.destroy();
+  const subs=['Math','Science','English','History'];
+  const avgs=subs.map(s=>{const v=students.map(st=>st.scores[s]||0);return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):0;});
+  const ctx=document.getElementById('subjChart').getContext('2d');
+  subjChartInst=new Chart(ctx,{type:'bar',data:{labels:subs,datasets:[{data:avgs,backgroundColor:COLORS.slice(0,4).map(c=>c+'CC'),borderColor:COLORS.slice(0,4),borderWidth:2,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:false,min:40,max:100,grid:{color:'#f0ece6'},ticks:{font:{family:'Plus Jakarta Sans',size:11}}},x:{grid:{display:false},ticks:{font:{family:'Plus Jakarta Sans',size:11}}}}}});
+}
+
+function renderAnalytics(){
+  if(radarInst)radarInst.destroy();
+  if(gradeInst)gradeInst.destroy();
+  const subs=['Math','Science','English','History'];
+  const avgs=subs.map(s=>{const v=students.map(st=>st.scores[s]||0);return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):0;});
+  const rc=document.getElementById('subjRadar').getContext('2d');
+  radarInst=new Chart(rc,{type:'radar',data:{labels:subs,datasets:[{label:'Class Average',data:avgs,backgroundColor:'rgba(108,99,255,.15)',borderColor:'#6C63FF',borderWidth:2,pointBackgroundColor:'#6C63FF',pointRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{beginAtZero:false,min:40,max:100,grid:{color:'#e7e3dc'},ticks:{backdropColor:'transparent',font:{size:10}},pointLabels:{font:{family:'Plus Jakarta Sans',size:12,weight:'600'}}}}}});
+  const grades=[...new Set(students.map(s=>s.grade))].sort((a,b)=>a-b);
+  const gavgs=grades.map(g=>{const gs=students.filter(s=>s.grade===g);return gs.length?(gs.reduce((a,s)=>a+s.avg,0)/gs.length).toFixed(1):0;});
+  const gc=document.getElementById('gradeChart').getContext('2d');
+  gradeInst=new Chart(gc,{type:'bar',data:{labels:grades.map(g=>'Grade '+g),datasets:[{label:'Average Score',data:gavgs,backgroundColor:COLORS.map(c=>c+'BB'),borderColor:COLORS,borderWidth:2,borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:false,min:40,max:100,grid:{color:'#f0ece6'},ticks:{font:{family:'Plus Jakarta Sans',size:11}}},x:{grid:{display:false},ticks:{font:{family:'Plus Jakarta Sans',size:11}}}}}});
+}
+
+function renderToppers(){
+  const sorted=[...students].sort((a,b)=>b.avg-a.avg).slice(0,10);
+  const medalColors=['#F59E0B','#9CA3AF','#CD7C3E'];
+  const avColors=['#6C63FF','#10B981','#F59E0B','#EC4899','#3B82F6','#EF4444','#8B5CF6','#06B6D4','#84CC16','#F97316'];
+  document.getElementById('topList').innerHTML=sorted.map((s,i)=>`
+    <div class="top-item">
+      <div class="top-rank" style="background:${i<3?medalColors[i]:'#eee'};color:${i<3?'#fff':'#888'}">${i+1}</div>
+      <div class="top-av" style="background:${avColors[i%avColors.length]}">${s.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+      <div class="top-info"><div class="top-name">${s.name}</div><div class="top-grade">Grade ${s.grade} · ${s.status}</div></div>
+      <div class="top-score" style="color:${SC[s.status]}">${s.avg.toFixed(1)}</div>
+    </div>`).join('');
+}
+
+function openModal(id){
+  const s=students.find(x=>x.id===id);
+  if(!s)return;
+  const ranked=[...students].sort((a,b)=>b.avg-a.avg);
+  const rank=ranked.findIndex(r=>r.id===id)+1;
+  const initials=s.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+  const avColors=['#6C63FF','#10B981','#F59E0B','#EC4899','#3B82F6'];
+  const col=avColors[students.indexOf(s)%avColors.length];
+  document.getElementById('mAv').style.background=col;
+  document.getElementById('mAv').textContent=initials;
+  document.getElementById('mName').textContent=s.name;
+  document.getElementById('mMeta').textContent=`Grade ${s.grade} · Student ID: ${s.id}`;
+  document.getElementById('mAvg').textContent=s.avg.toFixed(1);
+  document.getElementById('mAvg').style.color=SC[s.status];
+  document.getElementById('mStatus').innerHTML=`<span class="badge ${BC[s.status]}">${s.status}</span>`;
+  document.getElementById('mRank').textContent='#'+rank;
+  const subjColors=['#6C63FF','#10B981','#F59E0B','#EC4899'];
+  document.getElementById('mSubjects').innerHTML=Object.entries(s.scores).map(([sub,score],i)=>`
+    <div class="modal-subj">
+      <div class="msub-name">${sub}</div>
+      <div class="msub-score" style="color:${subjColors[i]}">${score}</div>
+      <div class="msub-bar" style="background:#eee"><div class="msub-bar" style="width:${score}%;background:${subjColors[i]};height:4px;border-radius:2px"></div></div>
+    </div>`).join('');
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal(e){if(e.target===document.getElementById('modalBg'))document.getElementById('modalBg').classList.remove('open');}
+
+function setFilter(btn,f){
+  currentFilter=f;
+  document.querySelectorAll('[data-f]').forEach(b=>{b.classList.remove('on','exc','good','avg','risk')});
+  btn.classList.add('on');
+  if(f==='Excellent')btn.classList.add('exc');
+  else if(f==='Good')btn.classList.add('good');
+  else if(f==='Average')btn.classList.add('avg');
+  else if(f==='At Risk')btn.classList.add('risk');
+  renderStudents();
+}
+
+function setFilter2(btn,f){
+  currentFilter2=f;
+  document.querySelectorAll('[data-f2]').forEach(b=>{b.classList.remove('on','exc','good','avg','risk')});
+  btn.classList.add('on');
+  if(f==='Excellent')btn.classList.add('exc');
+  else if(f==='Good')btn.classList.add('good');
+  else if(f==='Average')btn.classList.add('avg');
+  else if(f==='At Risk')btn.classList.add('risk');
+  renderStudents2();
+}
+
+function showView(view,el){
+  event.preventDefault();
+  ['dashboard','students','analytics','toppers'].forEach(v=>{
+    document.getElementById('view-'+v).style.display=v===view?'':'none';
+  });
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  const titles={dashboard:'Dashboard Overview',students:'Student Directory',analytics:'Analytics',toppers:'Top Performers'};
+  document.getElementById('pageTitle').textContent=titles[view];
+  if(view==='students')renderStudents2();
+}
+
+document.getElementById('fileInput').addEventListener('change',function(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(evt){
+    try{
+      const wb=XLSX.read(evt.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{defval:''});
+      if(!data.length){alert('No data found.');return;}
+      const keys=Object.keys(data[0]);
+      const nameKey=keys.find(k=>/name/i.test(k))||keys[1];
+      const gradeKey=keys.find(k=>/grade|class/i.test(k));
+      const idKey=keys.find(k=>/id/i.test(k))||keys[0];
+      const skip=new Set([nameKey,gradeKey,idKey,'avg score','average','status'].map(k=>(k||'').toLowerCase()));
+      const subs=keys.filter(k=>!skip.has(k.toLowerCase())&&!/(avg|status|score)/i.test(k));
+      students=data.map((row,i)=>{
+        const scores={};
+        subs.forEach(s=>{scores[s]=parseFloat(row[s])||0;});
+        const avg=Object.values(scores).reduce((a,b)=>a+b,0)/(subs.length||1);
+        let status=avg>=90?'Excellent':avg>=75?'Good':avg>=60?'Average':'At Risk';
+        return{id:row[idKey]||'S'+(i+1),name:row[nameKey]||'Unknown',grade:parseInt(row[gradeKey])||0,scores,avg:parseFloat(avg.toFixed(1)),status};
+      });
+      populateGrades();renderAll();
+    }catch(err){alert('Could not read file. Please use a valid Excel file.');}
+  };
+  reader.readAsBinaryString(file);
+});
+
+init();
+</script>
+</body>
+</html>
